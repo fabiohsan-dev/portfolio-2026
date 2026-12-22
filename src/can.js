@@ -2,7 +2,8 @@
 import { WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, TextureLoader, SRGBColorSpace, PlaneGeometry, MeshPhysicalMaterial, MeshStandardMaterial, Mesh, Group, LatheGeometry, Vector2, TorusGeometry, CylinderGeometry, DirectionalLight, NeutralToneMapping, FrontSide, BackSide } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-const W = 2600 / 1880, R = W / (2 * Math.PI), FRONT = 0.7225, SEG = 180;
+// The artwork is 2:1, so a full turn gives the real proportions of a 350 ml can.
+const W = 2, R = W / (2 * Math.PI), FRONT = 0.4975, SEG = 200;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = t => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -53,19 +54,25 @@ export async function mountCan(canvas, { scrub = false, still = false } = {}) {
     const c = smooth(clamp(p / 0.78)), close = smooth(clamp((p - 0.66) / 0.34));
     if (Math.abs(c - drawn) > 1e-4) { curl(c); drawn = c; }
     sheet.position.x = (FRONT - 0.5) * W * (1 - c);
-    const s = mix(0.86, 1, c); can.scale.setScalar(s);
+    aim(c);
+    // Flat paper faces the key light head on: dim it there so the artwork keeps its own colors
+    key.intensity = mix(1.15, 2.1, c); scene.environmentIntensity = mix(0.42, 0.62, c); paper.clearcoat = 0.35 * c;
     top.visible = bottom.visible = close > 0.001;
     top.position.y = 0.55 * (1 - close); bottom.position.y = -0.55 * (1 - close);
     top.scale.setScalar(mix(0.6, 1, close)); bottom.scale.copy(top.scale);
-    lean.rotation.set(mix(-0.22, 0.13, c), mix(-0.42, 0, c), mix(0.07, -0.13, c));
-    can.rotation.y = spin * close + Math.sin(idle * 0.7) * 0.62 + Math.sin(c * Math.PI) * -0.5;
+    lean.rotation.set(mix(-0.12, 0.13, c), mix(-0.2, 0, c), mix(0.035, -0.1, c));
+    can.rotation.y = (spin + Math.sin(idle * 0.7) * 0.3) * close + Math.sin(c * Math.PI) * -0.35;
+  }
+  // Frame the whole flat label first, then move in as it closes into a can
+  function aim(c) {
+    const view = mix(Math.max(1.3, 2.16 / camera.aspect), Math.max(scrub ? 1.68 : 1.5, 0.95 / camera.aspect), c);
+    camera.position.z = view / 2 / Math.tan(camera.fov * Math.PI / 360);
   }
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    const view = Math.max(1.5, 1.42 / camera.aspect); // always fit the flat sheet
-    camera.position.z = view / 2 / Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix();
+    camera.updateProjectionMatrix();
     if (still) draw();
   }
   function draw() { pose(progress); renderer.render(scene, camera); }
@@ -84,5 +91,5 @@ export async function mountCan(canvas, { scrub = false, still = false } = {}) {
   for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, () => { drag = null; });
   canvas.addEventListener("keydown", e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); if (still) { spin += d * .4; draw(); } else vel += d * 2.4; } });
   draw(); canvas.classList.add("ready");
-  return { set progress(v) { progress = v; }, get progress() { return progress; }, set spin(v) { spin = v; }, push(v) { vel += v; }, draw };
+  return { set progress(v) { progress = v; }, get progress() { return progress; }, set spin(v) { spin = v; }, push(v) { vel += v; }, face() { vel = 0; spin = Math.atan2(Math.sin(spin), Math.cos(spin)); }, draw };
 }

@@ -26,15 +26,24 @@ dlg.addEventListener("click", e => { if (e.target === dlg || e.target.closest("[
 const cans = $$("canvas[data-label]");
 const loadCan = async c => {
   try {
-    const { mountCan } = await import("./can.js"), scrub = c.dataset.mode === "scrub";
+    const { mountCan } = await import("./can.js?v=3"), scrub = c.dataset.mode === "scrub";
     const can = await mountCan(c, { scrub, still });
     c.closest(".stage").classList.add("on");
+    const flip = $("[data-unroll]", c.closest(".show") || document.createElement("i"));
+    if (flip) {
+      flip.hidden = !still; // shown once the can has closed
+      flip.addEventListener("click", () => {
+        const flat = flip.getAttribute("aria-pressed") !== "true";
+        flip.setAttribute("aria-pressed", flat); flip.textContent = flat ? "Roll it back" : "See the full label";
+        can.face(); gsap.to(can, { progress: flat ? 0 : 1, duration: still ? 0 : 1.9, ease: "power2.inOut", overwrite: true, onUpdate: still ? can.draw : null });
+      });
+    }
     if (still) return;
     if (scrub) {
       ScrollTrigger.create({ trigger: c.closest(".turn"), start: "top top", end: "bottom bottom", scrub: .6,
         animation: gsap.timeline().to(can, { progress: 1, duration: 1, ease: "none" }).to(can, { spin: Math.PI * 2, duration: 1, ease: "none" }) });
     } else {
-      gsap.to(can, { progress: 1, duration: 2.6, delay: .7, ease: "power2.inOut" });
+      gsap.to(can, { progress: 1, duration: 2.6, delay: 1.3, ease: "power2.inOut", onComplete() { if (flip) flip.hidden = false; } });
       ScrollTrigger.create({ start: 0, end: "max", onUpdate: s => can.push(gsap.utils.clamp(-.5, .5, s.getVelocity() / 9000)) });
     }
   } catch { c.closest(".stage").classList.add("flat"); }
@@ -46,6 +55,7 @@ if (!still) document.fonts.ready.then(() => {
   const split = (el, vars) => { const s = SplitText.create(el, { type: "lines", mask: "lines", linesClass: "ln" }); return gsap.from(s.lines, { ...rise, ...vars, onComplete: () => s.revert() }); };
   $$("h1").forEach(h => split(h, { delay: .1 }));
   gsap.from(".hero .in", { opacity: 0, y: 18, duration: .9, delay: .45, ease: "power3.out" });
+  $$(".whole").forEach(f => gsap.from(f, { clipPath: "inset(0 50% 0 50% round 12px)", duration: 1.6, ease: "power3.inOut", clearProps: "clipPath", scrollTrigger: { trigger: f, start: "top 78%" } }));
   $$("main h2").forEach(h => split(h, { scrollTrigger: { trigger: h, start: "top 88%" } }));
 
   // The film opens from an inset frame to the full width of the window
